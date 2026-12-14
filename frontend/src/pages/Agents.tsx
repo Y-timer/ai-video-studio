@@ -1,14 +1,26 @@
+/**
+ * AI Agent 工作流页面。
+ *
+ * 这个页面用一个定时器模拟“任务进度自动增长”，适合学习：
+ * - useState：保存当前任务百分比。
+ * - useEffect：组件挂载后启动 setInterval。
+ * - 清理函数：组件卸载时清除定时器，避免后台继续执行。
+ * - 函数式 setState：setTaskPct((value) => ...) 保证拿到最新值。
+ */
 import { useEffect, useState } from "react";
 
 export function Agents() {
+  // 当前任务进度，初始 68%。
   const [taskPct, setTaskPct] = useState(68);
 
+  // 每 2.4 秒把进度加 1，最多到 92%。
+  // return 的函数是 effect 的清理函数，会在组件卸载时执行。
   useEffect(() => {
     const timer = window.setInterval(() => {
       setTaskPct((value) => (value < 92 ? value + 1 : value));
     }, 2400);
     return () => window.clearInterval(timer);
-  }, []);
+  }, []); // 空依赖数组表示只在挂载时执行一次
 
   return (
     <section className="page show" id="page-agents">
@@ -16,6 +28,7 @@ export function Agents() {
         <h1 style={{ fontSize: "26px" }}>AI Production Workflow</h1>
         <p>Our agents are working together to bring your idea to life. 六个 Agent 正在协作把你的想法变成成片。</p>
       </div>
+      {/* Agent 流水线：6 个卡片用 CSS flex 横向排列，窄屏时自动换行。 */}
       <div className="flow" id="agent-flow">
         <div className="agent">
           <div className="a-ic">
@@ -117,8 +130,10 @@ export function Agents() {
           </div>
         </div>
       </div>
+      {/* 下半部分：左侧当前任务/日志，右侧最新画面/流水线概览。 */}
       <div className="agents-grid">
         <div style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
+          {/* Current Task：进度条宽度和百分比都来自 taskPct。 */}
           <div className="panel">
             <h3>Current Task · 当前任务</h3>
             <div className="sub">由 Storyboard Agent 执行</div>
@@ -137,6 +152,7 @@ export function Agents() {
               <span>模型 AIVideo Gen-3</span>
             </div>
           </div>
+          {/* Activity Log：目前是静态日志示例，真实项目里通常由 WebSocket 推送。 */}
           <div className="panel">
             <h3>Activity Log · 执行日志</h3>
             <div className="sub">Agent 的每一步都在这里实时记录</div>

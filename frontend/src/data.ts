@@ -1,15 +1,30 @@
+/**
+ * 模拟数据（mock data）与类型定义。
+ *
+ * 这一层只负责“数据长什么样”，不包含任何 React 代码。
+ * 后续接入后端时，可以把这里替换成 fetch/axios 请求返回的数据，
+ * 页面组件基本不需要改，只要保持数据结构一致即可。
+ */
+
+/**
+ * Project 描述首页项目卡片需要的最小字段。
+ *
+ * `status` 使用字符串联合类型，限定只能取 "draft" | "done" | "proc"，
+ * 这样写错状态值时 TypeScript 会在编译阶段报错，而不是等到运行时才发现。
+ */
 export type Project = {
-  id: number;
-  title: string;
-  searchTitle: string;
-  time: string;
-  status: "draft" | "done" | "proc";
-  statusLabel: string;
-  duration: string;
-  image: string;
-  alt: string;
+  id: number; // 项目唯一 id，详情页路由 /projects/:id 会用到
+  title: string; // 卡片上显示的项目名
+  searchTitle: string; // 用于搜索匹配的完整标题（可以包含更多关键词）
+  time: string; // 相对时间文案，例如“2 小时前”
+  status: "draft" | "done" | "proc"; // 状态：草稿 / 已完成 / 生成中
+  statusLabel: string; // 状态展示文案，例如“Draft 草稿”
+  duration: string; // 视频时长，例如 "0:45"
+  image: string; // 封面图片路径
+  alt: string; // 图片替代文字，供屏幕阅读器使用
 };
 
+// 首页“最近项目”列表的初始 mock 数据，共 4 条。
 export const projects: Project[] = [
   {
     id: 1,
@@ -57,6 +72,7 @@ export const projects: Project[] = [
   },
 ];
 
+// 首页“常用模板”区块的数据，点击任意模板都会进入新建项目页。
 export const templates = [
   {
     tag: "Travel Vlog",
@@ -88,15 +104,20 @@ export const templates = [
   },
 ];
 
+/**
+ * 工作台时间轴中一个场景（镜头）的数据。
+ * `start` 表示该场景在 30 秒时间轴上的起始秒数，后面的场景依次接续。
+ */
 export type Scene = {
-  img: string;
-  name: string;
-  start: number;
-  narration: string;
-  thumb: string;
-  alt: string;
+  img: string; // 播放器主画面图片
+  name: string; // 场景名称，例如 "Scene 1 · Tokyo Streets"
+  start: number; // 在时间轴上的起始秒数
+  narration: string; // 旁白文案
+  thumb: string; // 左侧列表使用的缩略图
+  alt: string; // 缩略图替代文字
 };
 
+// 工作台左侧“剧本 / 分镜”列表使用的 4 个场景。
 export const scenes: Scene[] = [
   {
     img: "/assets/tokyo-street.jpg",
@@ -135,6 +156,7 @@ export const scenes: Scene[] = [
   },
 ];
 
+// 时间轴底部胶片条：同一场景可以重复出现，`scene` 字段关联上面 scenes 数组的下标。
 export const filmstripClips = [
   { scene: 0, image: "/assets/tokyo-street.jpg" },
   { scene: 1, image: "/assets/mount-fuji.jpg" },

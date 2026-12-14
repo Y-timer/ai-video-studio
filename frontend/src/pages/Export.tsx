@@ -1,12 +1,30 @@
+/**
+ * 预览与导出页。
+ *
+ * 学习重点：
+ * - 派生值：estimated 由 resolution / fps / format 三个 state 计算出来，
+ *   不需要再为“预估大小”单独建一个 state。
+ * - 自定义组件：Segmented 接收 options、value、onChange 三个 props，
+ *   是一个可复用的“分段选择器”。
+ * - 对象映射表：sizeBase / fpsMul / fmtMul 用查表代替大量 if-else。
+ * - 命令式 DOM 操作：创建临时 <a> 标签触发浏览器下载。
+ */
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useApp } from "@/app-context";
 import { Button } from "@/components/ui/button";
 
+// 基准文件大小（MB）：分辨率越高，文件越大。
 const sizeBase: Record<string, number> = { "720p": 18, "1080p": 48, "4K": 165 };
+// 帧率系数：60fps 文件更大，24fps 略小。
 const fpsMul: Record<string, number> = { "24 fps": 0.85, "30 fps": 1, "60 fps": 1.7 };
+// 格式系数：MOV 通常比 MP4 大，WebM 更小。
 const fmtMul: Record<string, number> = { MP4: 1, MOV: 1.35, WebM: 0.8 };
 
+/**
+ * 分段选择器。
+ * props 类型直接写在参数旁边，是小型组件常见写法。
+ */
 function Segmented({
   options,
   value,
@@ -18,6 +36,7 @@ function Segmented({
 }) {
   return (
     <div className="seg">
+      {/* 遍历 options 生成按钮；当前值与 value 相等时加 sel 高亮。 */}
       {options.map((option) => (
         <button
           key={option}
@@ -34,11 +53,15 @@ function Segmented({
 
 export function Export() {
   const navigate = useNavigate();
+  // toast 用于提示；setPlayerPlaying 用于点击预览时让工作台自动播放。
   const { toast, setPlayerPlaying } = useApp();
+
+  // 三个导出参数，各自独立管理。
   const [resolution, setResolution] = useState("1080p");
   const [fps, setFps] = useState("30 fps");
   const [format, setFormat] = useState("MP4");
 
+  // 派生值：任意参数变化时，React 重新渲染并重新计算预估大小。
   const estimated = Math.round(sizeBase[resolution] * fpsMul[fps] * fmtMul[format]);
 
   return (
@@ -134,6 +157,8 @@ export function Export() {
             id="btn-download"
             type="button"
             onClick={() => {
+              // 浏览器没有统一的原生“下载文件”API，常见做法是动态创建 <a download> 并点击。
+              // 这里只是演示：实际下载的是封面 JPG，不是视频文件。
               const anchor = document.createElement("a");
               anchor.href = "/assets/pagoda-fuji.jpg";
               anchor.download = "japan-travel-vlog-cover.jpg";

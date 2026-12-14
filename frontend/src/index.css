@@ -1,3 +1,14 @@
+/* =========================================================
+   全局样式入口。
+
+   阅读提示：
+   1. @font-face / @tailwind 是基础层；
+   2. :root 里定义的是设计令牌（颜色、圆角、渐变），
+      后面的 CSS 和组件都通过 var(--xxx) 复用它们；
+   3. .page 默认隐藏，只有 .page.show 的当前页面会显示；
+   4. 文件末尾是响应式断点（1180px 平板 / 760px 手机）。
+   ========================================================= */
+
 @font-face {
   font-family: "Inter";
   font-style: normal;
@@ -13,6 +24,7 @@
 @tailwind components;
 @tailwind utilities;
 
+      /* 设计令牌：把主题色、文字色、圆角等集中定义，改主题只需要改这里。 */
       :root{
         --bg:#09090B; --sidebar:#101014; --panel:#15151A; --card:#1C1C23; --card2:#21212B;
         --border:#292932; --border-soft:#22222B;
@@ -109,6 +121,8 @@
       .btn-ghost:hover{background:var(--card)}
       .btn-ghost svg,.btn-primary svg{width:16px;height:16px;stroke:currentColor}
 
+      /* 页面切换的核心约定：所有 .page 默认隐藏，当前页面加 .show 才显示。
+         这样 React Router 每次只渲染一个页面，不需要卸载/重建整个布局。 */
       .page{display:none;padding:26px;max-width:1460px;width:100%;margin:0 auto}
       .page.show{display:block}
       @media (prefers-reduced-motion:no-preference){
@@ -389,6 +403,7 @@
       .toast svg{width:16px;height:16px;stroke:var(--success);flex:0 0 16px}
 
       /* ---------- Responsive ---------- */
+      /* 1180px 以下：四列卡片变两列，侧栏布局改为单列。 */
       @media (max-width:1180px){
         .cards{grid-template-columns:repeat(2,1fr)}
         .style-grid{grid-template-columns:repeat(3,1fr)}
@@ -401,6 +416,7 @@
         .connector{display:none}
         .agent{flex:1 1 200px}
       }
+      /* 760px 以下：进入手机布局，侧边栏收窄成图标栏。 */
       @media (max-width:760px){
         .sidebar{width:66px;flex-basis:66px;padding:16px 9px}
         .logo-name,.nav-item span,.nav-item .badge,.nav-label,.btn-new span,.usage,.profile-text{display:none}

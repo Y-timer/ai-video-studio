@@ -1,8 +1,18 @@
+/**
+ * Tailwind CSS 配置。
+ *
+ * 学习重点：
+ * - content：告诉 Tailwind 去哪些文件里扫描 className，
+ *   没被扫描到的类不会被打包进最终 CSS。
+ * - theme.extend：在默认主题上扩展自定义颜色、字体、动画。
+ * - darkMode: ["class"]：用 class="dark" 控制暗色模式。
+ */
 import tailwindcssAnimate from "tailwindcss-animate";
 
 /** @type {import('tailwindcss').Config} */
 export default {
   darkMode: ["class"],
+  // 扫描入口 HTML 和 src 下所有 ts/tsx 文件，生成实际用到的工具类。
   content: ["./index.html", "./src/**/*.{ts,tsx}"],
   theme: {
     extend: {

@@ -1,3 +1,13 @@
+/**
+ * 左侧固定导航栏。
+ *
+ * 学习重点：
+ * - useNavigate：用代码触发路由跳转，例如 navigate("/create")。
+ * - useLocation：读取当前路径，用来判断哪个菜单项应该高亮。
+ * - useApp：从全局 Context 里拿 setSettingsOpen，点击设置时打开弹窗。
+ * - navigate 的第二个参数可以传 state，在页面之间携带额外数据，
+ *   例如首页的“项目/模板”菜单会传 scrollTo，让 App 滚动到对应区块。
+ */
 import { useLocation, useNavigate } from "react-router-dom";
 import { useApp } from "@/app-context";
 import { Button } from "@/components/ui/button";
@@ -7,6 +17,8 @@ export function Sidebar() {
   const location = useLocation();
   const { setSettingsOpen } = useApp();
 
+  // 当前路径和菜单路径完全一致时才高亮。
+  // 详情页 /projects/:id 不在此处高亮，属于预期行为。
   const isActive = (path: string) => location.pathname === path;
 
   return (
@@ -21,7 +33,9 @@ export function Sidebar() {
           AIVideo <span>Studio</span>
         </div>
       </div>
+      {/* aria-label 帮助屏幕阅读器理解这是一组“主导航”。 */}
       <nav className="nav" aria-label="主导航">
+        {/* 首页按钮：当前路径是 "/" 时加 active 类。 */}
         <button
           className={`nav-item${isActive("/") ? " active" : ""}`}
           onClick={() => navigate("/")}
@@ -33,6 +47,8 @@ export function Sidebar() {
           </svg>
           <span>Home 首页</span>
         </button>
+        {/* “项目”不是独立页面，而是回到首页并滚动到 Recent Projects 区块。
+            state 里的 scrollTo 会被 App.tsx 的 useEffect 读取。 */}
         <button
           className="nav-item"
           onClick={() => navigate("/", { state: { scrollTo: "recent" } })}
@@ -110,12 +126,15 @@ export function Sidebar() {
           <span>Settings 设置</span>
         </button>
       </nav>
+
+      {/* 侧边栏底部的主操作按钮，固定放在导航下方。 */}
       <Button variant="new" id="btn-new-side" onClick={() => navigate("/create")}>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.2">
           <path d="M12 5v14M5 12h14" />
         </svg>
         <span>New Project</span>
       </Button>
+      {/* 底部区域：本月生成额度 + 用户信息（目前是静态 mock 数据）。 */}
       <div className="side-foot">
         <div className="usage">
           <div className="usage-top">
