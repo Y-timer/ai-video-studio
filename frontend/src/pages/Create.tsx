@@ -17,7 +17,8 @@ import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useApp } from "@/app-context";
 import { Button } from "@/components/ui/button";
-import type { Project } from "@/data";
+import { createProject } from "@/api/projects.ts";
+import { toProjectView } from "@/lib/projectView.ts";
 
 // 时长选项。`as const` 让 TypeScript 把元素类型收窄成 "15s" | "30s" | ...。
 const durations = ["15s", "30s", "60s", "90s"] as const;
@@ -79,16 +80,6 @@ const styles = [
   },
 ];
 
-/**
- * 把 "30s" 这样的字符串转成卡片上显示的 "0:30"。
- * Number.parseInt("30s", 10) 会得到 30。
- */
-function formatDuration(value: string) {
-  const seconds = Number.parseInt(value, 10);
-  const minutes = Math.floor(seconds / 60);
-  return `${minutes}:${String(seconds % 60).padStart(2, "0")}`;
-}
-
 export function Create() {
   const navigate = useNavigate();
   // toast：弹提示；addProject：把新项目加入全局列表；setSearch：清空搜索词。
@@ -103,40 +94,38 @@ export function Create() {
   // 用 ref 拿到隐藏的 <input type="file">，这样点击自定义按钮也能打开文件选择器。
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  const [submitting, setSubmitting] = useState(false);
+
   /**
    * 点击“Generate Project”时执行：
-   * 1. 从 prompt 生成一个展示标题（最多 18 个字符）；
-   * 2. 根据当前表单状态构造 Project 对象；
-   * 3. 写入全局项目列表；
+   * 1. 校验 prompt 不能为空；
+   * 2. 调用后端 POST /api/projects，把项目保存到 PostgreSQL；
+   * 3. 把后端返回的 project 转成页面卡片需要的字段；
    * 4. 清空搜索、跳回首页、弹出提示。
    */
-  const handleGenerate = () => {
-    const promptText = prompt.trim();
-    const title = promptText
-      ? `${promptText.replace(/\s+/g, " ").slice(0, 18)}${
-          promptText.length > 18 ? "..." : ""
-        }`
-      : "未命名项目";
-    const selectedStyle = styles[styleIndex];
+  const handleGenerate = async () => {
+    if (!prompt.trim()) {
+      toast("请先输入项目描述");
+      return;
+    }
 
-    const newProject: Project = {
-      // 用当前时间戳作为 id，简单且不会和现有 1-4 的 mock id 冲突。
-      id: Date.now(),
-      title,
-      searchTitle: `${title} ${promptText}`.trim(),
-      time: "刚刚",
-      status: "draft",
-      statusLabel: "Draft 草稿",
-      duration: formatDuration(duration),
-      image: selectedStyle.image,
-      alt: selectedStyle.alt,
-    };
-
-    addProject(newProject);
-    // 清空搜索词，避免首页因为旧关键词过滤而看不到新项目。
-    setSearch("");
-    navigate("/");
-    toast("项目已经创建，已经加入最近项目");
+    try {
+      setSubmitting(true);
+      const created = await createProject({
+        title: prompt.trim().slice(0, 18),
+        topic: prompt.trim(),
+        style: styles[styleIndex].label,
+        duration: Number.parseInt(duration, 10),
+      });
+      addProject(toProjectView(created));
+      setSearch("");
+      navigate("/");
+      toast("项目已创建，已保存到数据库");
+    } catch (err) {
+      toast(`创建失败：${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   // “AI 优化描述”：在用户输入后面追加一段电影感提示词。
@@ -302,6 +291,7 @@ export function Create() {
             id="btn-generate"
             type="button"
             onClick={handleGenerate}
+            disabled={submitting}
           >
             Generate Project · 生成项目
             <svg viewBox="0 0 24 24" fill="none" strokeWidth="2.2">

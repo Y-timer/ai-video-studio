@@ -13,7 +13,7 @@
  * 这样写错状态值时 TypeScript 会在编译阶段报错，而不是等到运行时才发现。
  */
 export type Project = {
-  id: number; // 项目唯一 id，详情页路由 /projects/:id 会用到
+  id: string; // 项目唯一 id（后端返回 UUID），详情页路由 /projects/:id 会用到
   title: string; // 卡片上显示的项目名
   searchTitle: string; // 用于搜索匹配的完整标题（可以包含更多关键词）
   time: string; // 相对时间文案，例如“2 小时前”
@@ -27,7 +27,7 @@ export type Project = {
 // 首页“最近项目”列表的初始 mock 数据，共 4 条。
 export const projects: Project[] = [
   {
-    id: 1,
+    id: "1",
     title: "高原之境",
     searchTitle: "高原之境 — 无人机风光短片",
     time: "2 小时前",
@@ -38,7 +38,7 @@ export const projects: Project[] = [
     alt: "金色夕阳下的荒漠山峰",
   },
   {
-    id: 2,
+    id: "2",
     title: "Product Launch Video",
     searchTitle: "Product Launch Video — 产品发布视频",
     time: "1 天前",
@@ -49,7 +49,7 @@ export const projects: Project[] = [
     alt: "雨夜霓虹闪烁的东京街头",
   },
   {
-    id: 3,
+    id: "3",
     title: "Cinematic Portrait",
     searchTitle: "Cinematic Portrait — 电影感人像",
     time: "2 天前",
@@ -60,7 +60,7 @@ export const projects: Project[] = [
     alt: "霓虹光影下的电影感人像",
   },
   {
-    id: 4,
+    id: "4",
     title: "Japan Travel Vlog",
     searchTitle: "Japan Travel Vlog — 日本旅行 Vlog",
     time: "3 天前",

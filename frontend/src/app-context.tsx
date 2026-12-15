@@ -7,10 +7,7 @@
  *   - 全局 Toast 提示
  *   - 设置弹窗开关
  *   - 工作台播放器的时间与播放状态
- *   - 项目列表（Day 2 新增）
- *
- * 如果把这些状态都放在 App 里，再一层层通过 props 往下传，会非常啰嗦。
- * Context 的思路是：在顶层放一个 Provider，任何后代组件都能用 useApp() 直接取到。
+ *   - 项目列表（Day 5 起从后端 API 加载）
  *
  * 学习重点：
  * - createContext：创建上下文对象。
@@ -18,7 +15,7 @@
  * - useState：保存组件状态，状态变化会触发重新渲染。
  * - useCallback：缓存函数引用，避免每次渲染都创建新函数。
  * - useRef：保存“跨渲染仍然存在”的值，例如定时器 id。
- * - Provider 的 value：所有订阅了该 Context 的组件都能读到。
+ * - useEffect：组件挂载后加载项目列表。
  */
 import {
   createContext,
@@ -32,7 +29,9 @@ import {
   type SetStateAction,
 } from "react";
 
-import { projects as mockProjects, type Project } from "@/data";
+import type { Project } from "@/data";
+import { listProjects } from "@/api/projects.ts";
+import { toProjectView } from "@/lib/projectView.ts";
 
 /**
  * AppContextValue 定义了 Context 里有哪些字段。
@@ -48,7 +47,8 @@ type AppContextValue = {
   setPlayerTime: Dispatch<SetStateAction<number>>; // 更新播放时间，支持函数式更新
   playerPlaying: boolean; // 播放器是否正在播放
   setPlayerPlaying: Dispatch<SetStateAction<boolean>>; // 控制播放/暂停
-  projects: Project[]; // 当前项目列表（初始来自 mock 数据）
+  projects: Project[]; // 当前项目列表（来自后端 GET /api/projects）
+  projectsLoading: boolean; // 项目列表是否还在加载
   addProject: (project: Project) => void; // 新增一个项目到列表头部
 };
 
@@ -68,21 +68,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // useRef 保存定时器 id；它变化时不会触发重新渲染，适合存这种“幕后数据”。
   const toastTimer = useRef<number | null>(null);
 
-  // ---------- 工作台播放器 ----------
-  const [playerTime, setPlayerTime] = useState(22);
-  const [playerPlaying, setPlayerPlaying] = useState(false);
-
-  // ---------- 项目列表 ----------
-  // 用 mockProjects 作为初始值；之后新增的项目只保存在内存里。
-  // 刷新页面会回到 4 条 mock 数据，等 Day 6 接后端后再做持久化。
-  const [projects, setProjects] = useState<Project[]>(mockProjects);
-
-  // 新增项目：把新对象放到数组头部，这样 Dashboard 的第一张卡片就是最新项目。
-  // 这里使用函数式更新 `(current) => ...`，可以保证拿到的一定是最新状态。
-  const addProject = useCallback((project: Project) => {
-    setProjects((current) => [project, ...current]);
-  }, []);
-
   // 显示 Toast：先设置文案和可见状态，再在 2.6 秒后自动隐藏。
   // useCallback 让 toast 函数的引用保持稳定，避免依赖它的子组件无意义地重渲染。
   const toast = useCallback((message: string) => {
@@ -90,6 +75,40 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setToastVisible(true);
     if (toastTimer.current) window.clearTimeout(toastTimer.current);
     toastTimer.current = window.setTimeout(() => setToastVisible(false), 2600);
+  }, []);
+
+  // ---------- 工作台播放器 ----------
+  const [playerTime, setPlayerTime] = useState(22);
+  const [playerPlaying, setPlayerPlaying] = useState(false);
+
+  // ---------- 项目列表 ----------
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [projectsLoading, setProjectsLoading] = useState(true);
+
+  // 组件挂载后向 FastAPI 请求项目列表，并把后端字段转换成页面卡片字段。
+  useEffect(() => {
+    let cancelled = false;
+
+    listProjects()
+      .then((data) => {
+        if (!cancelled) setProjects(data.map(toProjectView));
+      })
+      .catch((err) => {
+        toast(`加载项目失败：${err instanceof Error ? err.message : String(err)}`);
+      })
+      .finally(() => {
+        if (!cancelled) setProjectsLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [toast]);
+
+  // 新增项目：把新对象放到数组头部，这样 Dashboard 的第一张卡片就是最新项目。
+  // 这里使用函数式更新 `(current) => ...`，可以保证拿到的一定是最新状态。
+  const addProject = useCallback((project: Project) => {
+    setProjects((current) => [project, ...current]);
   }, []);
 
   // useEffect 的返回值是一个“清理函数”：
@@ -113,6 +132,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         playerPlaying,
         setPlayerPlaying,
         projects,
+        projectsLoading,
         addProject,
       }}
     >
