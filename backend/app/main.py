@@ -5,7 +5,9 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routes.projects import router as projects_router
 from app.database import Base, engine
+from app.models.scene import Scene
 from app.models.project import Project  # noqa: F401 确保模型注册到 Base.metadata
+
 
 
 @asynccontextmanager
