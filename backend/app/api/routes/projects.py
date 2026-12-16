@@ -8,8 +8,9 @@ from app.database import get_db
 from app.models.project import Project
 from app.models.scene import Scene
 from app.schemas.project import ProjectCreate, ProjectRead
-from app.schemas.script import SceneRead
-from app.services.deepseek_script import generate_script
+from app.schemas.script import SceneRead, ScriptDraft
+
+from app.agents.graphs.script_graph import script_graph
 
 router = APIRouter(prefix="/api/projects", tags=["projects"])
 
@@ -62,7 +63,18 @@ async def generate_project_script(
         raise HTTPException(status_code=404, detail="项目不存在")
 
     try:
-        script = await generate_script(project.topic, project.style, project.duration)
+        # 调用 LangGraph 编译好的图：传入一个初始 state（就填输入字段）。
+        # `ainvoke` 是异步执行（和 LangChain Runnable 的 ainvoke 用法很像）。
+        # 它返回的 state 是“走完整个图之后的最终 state”，所以除了输入字段，
+        # 还会多出 script_writer 节点写回的 `script` 字段（dict 形式）。
+        state = await script_graph.ainvoke({
+            "topic": project.topic,
+            "style": project.style,
+            "duration": project.duration,
+        })
+        # 节点返回的是 ScriptDraft.model_dump() 的 dict，这里转回 Pydantic 对象，
+        # 后面的 `script.scenes` 等代码就可以照常使用属性访问了。
+        script = ScriptDraft.model_validate(state["script"])
     except Exception as exc:
         # 模型调用失败或返回的 JSON 不合法时，给前端一个明确的 502。
         raise HTTPException(status_code=502, detail=f"AI 剧本生成失败：{exc}") from exc
