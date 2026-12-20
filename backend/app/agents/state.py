@@ -29,6 +29,10 @@ class ScriptState(TypedDict, total=False):
     style: str  # 视频风格
     duration: int  # 目标时长（秒）
 
-    # ---- 节点输出字段 ----
-    script: dict[str, Any]  # script_writer_node 的产出：ScriptDraft.model_dump() 的结果
+    # ---- 中间字段：节点之间通过 state 传话 ----
+    outline: list[dict[str, Any]]  # planner 节点产出
+    script_lines: list[dict[str, Any]]  # script_writer 节点产出
+
+    # ---- 最终输出：storyboard 节点产出 ----
+    script: dict[str, Any]  # ScriptDraft.model_dump() 的结果
     error: str  # 预留给以后：节点失败时可以把错误信息写到这里

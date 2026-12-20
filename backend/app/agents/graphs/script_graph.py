@@ -15,25 +15,23 @@
 from langgraph.graph import END, START, StateGraph
 
 from app.agents.nodes.script_writer import script_writer_node
+from app.agents.nodes.planner import planner_node
+from app.agents.nodes.storyboard import storyboard_node
 from app.agents.state import ScriptState
 
 
 def build_script_graph():
-    # StateGraph 的泛型参数告诉 LangGraph：所有节点读写的共享 state 是 ScriptState。
     builder = StateGraph(ScriptState)
 
-    # 注册一个节点：第一个参数是节点名（自定义，供 add_edge 引用），
-    # 第二个参数是节点函数本身（上一步写的 async def script_writer_node）。
     builder.add_node("script_writer", script_writer_node)
+    builder.add_node("planner", planner_node)
+    builder.add_node("storyboard", storyboard_node)
 
-    # START / END 是 LangGraph 的两个特殊标记，不是普通节点。
-    # 这条边规定：图的起点 -> 第一个执行的是 script_writer。
-    builder.add_edge(START, "script_writer")
-    # 这条边规定：script_writer 执行完 -> 流程结束。
-    builder.add_edge("script_writer", END)
+    builder.add_edge(START, "planner")
+    builder.add_edge("planner", "script_writer")
+    builder.add_edge("script_writer", "storyboard")
+    builder.add_edge("storyboard", END)
 
-    # compile() 把“图纸”变成可执行对象：之后可以 `await script_graph.ainvoke(...)`。
-    # 未 compile 的 builder 只是图纸，不能直接运行。
     return builder.compile()
 
 

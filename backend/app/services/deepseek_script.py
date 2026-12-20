@@ -65,3 +65,13 @@ async def generate_script(topic: str, style: str, duration: int) -> ScriptDraft:
 
     data = json.loads(_extract_json(content))
     return ScriptDraft.model_validate(data)
+
+async def call_llm_json(SYSTEM_PROMPT: str, user_prompt: str) -> dict:
+    response = await model.ainvoke([
+        SystemMessage(content=SYSTEM_PROMPT),
+        HumanMessage(content=user_prompt),
+    ])
+    content = response.content
+    if not isinstance(content, str):
+        content = "".join(b.get("text", "") if isinstance(b, dict) else str(b) for b in content)
+    return json.loads(_extract_json(content))
