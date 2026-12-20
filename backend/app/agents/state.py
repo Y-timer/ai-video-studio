@@ -36,3 +36,8 @@ class ScriptState(TypedDict, total=False):
     # ---- 最终输出：storyboard 节点产出 ----
     script: dict[str, Any]  # ScriptDraft.model_dump() 的结果
     error: str  # 预留给以后：节点失败时可以把错误信息写到这里
+
+    # 审核相关
+    review_ok: bool
+    review_feedback: str
+    retry_count: int

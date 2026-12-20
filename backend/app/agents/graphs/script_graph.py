@@ -17,20 +17,29 @@ from langgraph.graph import END, START, StateGraph
 from app.agents.nodes.script_writer import script_writer_node
 from app.agents.nodes.planner import planner_node
 from app.agents.nodes.storyboard import storyboard_node
+from app.agents.nodes.reviewer import reviewer_node, route_after_review
 from app.agents.state import ScriptState
 
 
 def build_script_graph():
     builder = StateGraph(ScriptState)
 
-    builder.add_node("script_writer", script_writer_node)
     builder.add_node("planner", planner_node)
+    builder.add_node("script_writer", script_writer_node)
     builder.add_node("storyboard", storyboard_node)
+    builder.add_node("reviewer", reviewer_node)
+
 
     builder.add_edge(START, "planner")
     builder.add_edge("planner", "script_writer")
     builder.add_edge("script_writer", "storyboard")
-    builder.add_edge("storyboard", END)
+    builder.add_edge("storyboard", "reviewer")
+
+    builder.add_conditional_edges(
+      "reviewer",
+      route_after_review,
+      {"pass": END, "retry": "planner", "give_up": END}
+    )
 
     return builder.compile()
 

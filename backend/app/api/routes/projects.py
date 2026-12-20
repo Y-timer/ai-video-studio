@@ -72,9 +72,15 @@ async def generate_project_script(
             "style": project.style,
             "duration": project.duration,
         })
+
+        if state.get("error"):
+            raise HTTPException(status_code=502, detail=state["error"])
         # 节点返回的是 ScriptDraft.model_dump() 的 dict，这里转回 Pydantic 对象，
         # 后面的 `script.scenes` 等代码就可以照常使用属性访问了。
         script = ScriptDraft.model_validate(state["script"])
+    except HTTPException:
+        # 上面 state.error 里已经是明确的 502 文案，原样抛出即可。
+        raise
     except Exception as exc:
         # 模型调用失败或返回的 JSON 不合法时，给前端一个明确的 502。
         raise HTTPException(status_code=502, detail=f"AI 剧本生成失败：{exc}") from exc
