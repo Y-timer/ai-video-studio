@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -8,13 +8,44 @@ from app.database import get_db
 from app.models.project import Project
 from app.models.scene import Scene
 from app.schemas.project import ProjectCreate, ProjectRead
-from app.schemas.script import SceneRead, ScriptDraft
-
-from app.agents.graphs.script_graph import script_graph
-
-from fastapi import Request
+from app.schemas.script import SceneRead, ScriptDraft, ScriptReviewRequest
+from langgraph.types import Command
 
 router = APIRouter(prefix="/api/projects", tags=["projects"])
+
+
+async def _save_scenes_from_state(state: dict, project: Project, db: AsyncSession):
+    """把工作流最终 state 里的 script 校验后，写入 scenes 表并返回结果。"""
+    if state.get("error"):
+        raise HTTPException(status_code=502, detail=state["error"])
+
+    script = ScriptDraft.model_validate(state["script"])
+    total = sum(scene.duration for scene in script.scenes)
+    if abs(total - project.duration) > 5:
+        raise HTTPException(
+            status_code=502,
+            detail=f"生成时长合计 {total} 秒，与目标 {project.duration} 秒不符",
+        )
+
+    # 重新生成时先删除该项目旧的场景，避免重复累积。
+    await db.execute(delete(Scene).where(Scene.project_id == project.id))
+    for item in script.scenes:
+        db.add(
+            Scene(
+                project_id=project.id,
+                scene_index=item.scene_index,
+                narration=item.narration,
+                visual_description=item.visual_description,
+                duration=item.duration,
+                status="draft",
+            )
+        )
+    await db.commit()
+
+    result = await db.scalars(
+        select(Scene).where(Scene.project_id == project.id).order_by(Scene.scene_index)
+    )
+    return result.all()
 
 
 @router.get("", response_model=list[ProjectRead])
@@ -56,70 +87,75 @@ async def delete_project(project_id: UUID, db: AsyncSession = Depends(get_db)):
     return None
 
 
-@router.post("/{project_id}/script/generate", response_model=list[SceneRead])
+@router.post("/{project_id}/script/generate")
 async def generate_project_script(
-    project_id: UUID, request: Request ,db: AsyncSession = Depends(get_db)
+    project_id: UUID, request: Request, db: AsyncSession = Depends(get_db)
 ):
     project = await db.get(Project, project_id)
     if project is None:
         raise HTTPException(status_code=404, detail="项目不存在")
 
     try:
-        # 调用 LangGraph 编译好的图：传入一个初始 state（就填输入字段）。
-        # `ainvoke` 是异步执行（和 LangChain Runnable 的 ainvoke 用法很像）。
-        # 它返回的 state 是“走完整个图之后的最终 state”，所以除了输入字段，
-        # 还会多出 script_writer 节点写回的 `script` 字段（dict 形式）。
-        state = await request.app.state.script_graph.ainvoke({
-            "topic": project.topic,
-            "style": project.style,
-            "duration": project.duration,
-            # 每次把新的生成的审核状态重置
-            "review_ok": False,
-            "review_feedback": "",
-            "retry_count": 0,
-            "error": ""
-        },
-        config={"configurable":{"thread_id":str(project_id)}}
+        state = await request.app.state.script_graph.ainvoke(
+            {
+                "topic": project.topic,
+                "style": project.style,
+                "duration": project.duration,
+                # 每次新的生成把审核状态重置
+                "review_ok": False,
+                "review_feedback": "",
+                "retry_count": 0,
+                "error": "",
+            },
+            config={"configurable": {"thread_id": str(project_id)}},
         )
 
-        if state.get("error"):
-            raise HTTPException(status_code=502, detail=state["error"])
-        # 节点返回的是 ScriptDraft.model_dump() 的 dict，这里转回 Pydantic 对象，
-        # 后面的 `script.scenes` 等代码就可以照常使用属性访问了。
-        script = ScriptDraft.model_validate(state["script"])
+        # 图在 human_review 节点被 interrupt 暂停：把 payload 返回给前端
+        if state.get("__interrupt__"):
+            interrupt_value = state["__interrupt__"][0].value
+            return {
+                "status": "pending_review",
+                "thread_id": str(project_id),
+                "interrupt": interrupt_value,
+            }
+
+        return await _save_scenes_from_state(state, project, db)
     except HTTPException:
-        # 上面 state.error 里已经是明确的 502 文案，原样抛出即可。
         raise
     except Exception as exc:
-        # 模型调用失败或返回的 JSON 不合法时，给前端一个明确的 502。
         raise HTTPException(status_code=502, detail=f"AI 剧本生成失败：{exc}") from exc
 
-    total = sum(scene.duration for scene in script.scenes)
-    if abs(total - project.duration) > 5:
-        raise HTTPException(
-            status_code=502,
-            detail=f"生成时长合计 {total} 秒，与目标 {project.duration} 秒不符",
+
+@router.post("/{project_id}/script/review")
+async def review_project_script(
+    project_id: UUID,
+    request: Request,
+    payload: ScriptReviewRequest,
+    db: AsyncSession = Depends(get_db),
+):
+    project = await db.get(Project, project_id)
+    if project is None:
+        raise HTTPException(status_code=404, detail="项目不存在")
+
+    try:
+        state = await request.app.state.script_graph.ainvoke(
+            Command(resume=payload.model_dump()),
+            config={"configurable": {"thread_id": str(project_id)}},
         )
 
-    # 重新生成时先删除该项目旧的场景，避免重复累积。
-    await db.execute(delete(Scene).where(Scene.project_id == project_id))
-    for item in script.scenes:
-        db.add(
-            Scene(
-                project_id=project_id,
-                scene_index=item.scene_index,
-                narration=item.narration,
-                visual_description=item.visual_description,
-                duration=item.duration,
-                status="draft",
-            )
-        )
-    await db.commit()
+        # 驳回后图回到 planner 重跑，再次停在 human_review：还要返回待审核
+        if state.get("__interrupt__"):
+            return {
+                "status": "pending_review",
+                "thread_id": str(project_id),
+                "interrupt": state["__interrupt__"][0].value,
+            }
 
-    result = await db.scalars(
-        select(Scene).where(Scene.project_id == project_id).order_by(Scene.scene_index)
-    )
-    return result.all()
+        return await _save_scenes_from_state(state, project, db)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"人工审核恢复失败：{exc}") from exc
 
 
 @router.get("/{project_id}/scenes", response_model=list[SceneRead])

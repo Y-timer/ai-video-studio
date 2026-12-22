@@ -41,3 +41,7 @@ class ScriptState(TypedDict, total=False):
     review_ok: bool
     review_feedback: str
     retry_count: int
+
+    # 打断进行人工审核
+    human_approved: bool
+    human_feedback: str

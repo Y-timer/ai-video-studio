@@ -19,7 +19,10 @@ from app.agents.nodes.planner import planner_node
 from app.agents.nodes.storyboard import storyboard_node
 from app.agents.nodes.reviewer import reviewer_node, route_after_review
 from app.agents.state import ScriptState
+from app.agents.nodes.human_review import human_review_node
 
+def route_after_human_review(state: ScriptState) -> str:
+  return "approved" if state.get("human_approved") else "retry"
 
 def build_script_graph(checkpointer=None):
     builder = StateGraph(ScriptState)
@@ -28,6 +31,7 @@ def build_script_graph(checkpointer=None):
     builder.add_node("script_writer", script_writer_node)
     builder.add_node("storyboard", storyboard_node)
     builder.add_node("reviewer", reviewer_node)
+    builder.add_node("human_review", human_review_node)
 
 
     builder.add_edge(START, "planner")
@@ -39,7 +43,15 @@ def build_script_graph(checkpointer=None):
     builder.add_conditional_edges(
       "reviewer",
       route_after_review,
-      {"pass": END, "retry": "planner", "give_up": END}
+      {"pass": "human_review", "retry": "planner", "give_up": END}
+    )
+
+    # 人工审核之后:通过 -> END; 驳回->回到planner重新生成
+    builder.add_conditional_edges(
+      "human_review",
+      route_after_human_review,
+      {"approved": END, "retry": "planner"}
+
     )
 
     return builder.compile(checkpointer=checkpointer)

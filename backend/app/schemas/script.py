@@ -35,3 +35,7 @@ class NarrationLine(BaseModel):
 
 class NarrationDraft(BaseModel):
   lines: list[NarrationLine]
+
+class ScriptReviewRequest(BaseModel):
+  approved: bool
+  feedback: str = ""
