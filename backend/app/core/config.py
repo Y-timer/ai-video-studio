@@ -13,6 +13,11 @@ class Settings(BaseSettings):
     deepseek_base_url: str = "https://api.deepseek.com"
     deepseek_model: str = "deepseek-flash"
 
+    @property
+    def checkpoint_database_url(self) -> str:
+        """LangGraph 的 AsyncPostgresSaver 用 psycopg，要普通 postgresql:// URL。"""
+        return self.database_url.replace("postgresql+asyncpg://", "postgresql://")
+
     model_config = SettingsConfigDict(
         env_file=BACKEND_DIR / ".env",
         env_file_encoding="utf-8",

@@ -12,6 +12,8 @@ from app.schemas.script import SceneRead, ScriptDraft
 
 from app.agents.graphs.script_graph import script_graph
 
+from fastapi import Request
+
 router = APIRouter(prefix="/api/projects", tags=["projects"])
 
 
@@ -56,7 +58,7 @@ async def delete_project(project_id: UUID, db: AsyncSession = Depends(get_db)):
 
 @router.post("/{project_id}/script/generate", response_model=list[SceneRead])
 async def generate_project_script(
-    project_id: UUID, db: AsyncSession = Depends(get_db)
+    project_id: UUID, request: Request ,db: AsyncSession = Depends(get_db)
 ):
     project = await db.get(Project, project_id)
     if project is None:
@@ -67,11 +69,18 @@ async def generate_project_script(
         # `ainvoke` 是异步执行（和 LangChain Runnable 的 ainvoke 用法很像）。
         # 它返回的 state 是“走完整个图之后的最终 state”，所以除了输入字段，
         # 还会多出 script_writer 节点写回的 `script` 字段（dict 形式）。
-        state = await script_graph.ainvoke({
+        state = await request.app.state.script_graph.ainvoke({
             "topic": project.topic,
             "style": project.style,
             "duration": project.duration,
-        })
+            # 每次把新的生成的审核状态重置
+            "review_ok": False,
+            "review_feedback": "",
+            "retry_count": 0,
+            "error": ""
+        },
+        config={"configurable":{"thread_id":str(project_id)}}
+        )
 
         if state.get("error"):
             raise HTTPException(status_code=502, detail=state["error"])

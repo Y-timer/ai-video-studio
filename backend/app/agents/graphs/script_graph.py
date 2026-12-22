@@ -21,7 +21,7 @@ from app.agents.nodes.reviewer import reviewer_node, route_after_review
 from app.agents.state import ScriptState
 
 
-def build_script_graph():
+def build_script_graph(checkpointer=None):
     builder = StateGraph(ScriptState)
 
     builder.add_node("planner", planner_node)
@@ -35,13 +35,14 @@ def build_script_graph():
     builder.add_edge("script_writer", "storyboard")
     builder.add_edge("storyboard", "reviewer")
 
+
     builder.add_conditional_edges(
       "reviewer",
       route_after_review,
       {"pass": END, "retry": "planner", "give_up": END}
     )
 
-    return builder.compile()
+    return builder.compile(checkpointer=checkpointer)
 
 
 # 模块加载时编译一次，之后所有请求复用同一个 script_graph 对象。
